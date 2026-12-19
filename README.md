@@ -54,8 +54,10 @@ Proyek Docker Compose ini mendemonstrasikan arsitektur **Reverse Proxy (Apache H
 ## 1. Menjalankan & Mematikan Server
 
 ### Menjalankan server (build & start di background)
+*(Jika menjalankan di PC Lab via SSH `ssh jarkomlan@100.81.191.71`, matikan `nginx` bawaan terlebih dahulu agar port 80 tidak bentrok, lalu gunakan `sudo`)*:
 ```bash
-docker compose up -d --build
+sudo systemctl stop nginx
+sudo docker compose up -d --build
 ```
 Saat pertama kali dijalankan, `proxy/entrypoint.sh` akan otomatis men-generate self-signed certificate (`certs/server.crt` dan `certs/server.key`) menggunakan OpenSSL jika file sertifikat belum ada.
 
@@ -63,20 +65,21 @@ Saat pertama kali dijalankan, `proxy/entrypoint.sh` akan otomatis men-generate s
 ```powershell
 .\test_demo.ps1
 ```
-Untuk uji jarak jauh ke IP Tailscale server (`100.x.y.z`):
+Untuk uji jarak jauh ke IP Tailscale server PC Lab (`100.81.191.71`):
 ```powershell
-.\test_demo.ps1 -TargetHost 100.x.y.z
+.\test_demo.ps1 -TargetHost 100.81.191.71
 ```
 
 ### Melihat status & log container
 ```bash
-docker compose ps
-docker compose logs -f
+sudo docker compose ps
+sudo docker compose logs -f
 ```
 
 ### Mematikan server (wajib setelah selesai demo)
 ```bash
-docker compose down
+sudo docker compose down
+sudo systemctl start nginx
 ```
 
 ---
@@ -85,67 +88,66 @@ docker compose down
 
 ### Melihat detail sertifikat aktif di container
 ```bash
-docker exec apache-reverse-proxy openssl x509 -in /usr/local/apache2/conf/ssl/server.crt -noout -subject -issuer -dates
+sudo docker exec apache-reverse-proxy openssl x509 -in /usr/local/apache2/conf/ssl/server.crt -noout -subject -issuer -dates
 ```
 
-### Generate ulang sertifikat langsung di tempat (dengan IP Server / IP Tailscale)
-Ganti `<IP_SERVER>` dengan IP LAN atau IP Tailscale server:
+### Generate ulang sertifikat langsung di tempat (dengan IP Tailscale Server `100.81.191.71`)
 ```bash
-docker exec apache-reverse-proxy openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+sudo docker exec apache-reverse-proxy openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
   -keyout /usr/local/apache2/conf/ssl/server.key \
   -out /usr/local/apache2/conf/ssl/server.crt \
-  -subj "/C=ID/ST=Jawa Timur/L=Surabaya/O=Praktikum Jarkomlan/OU=Reverse Proxy Demo/CN=<IP_SERVER>" \
-  -addext "subjectAltName=IP:<IP_SERVER>,DNS:localhost"
-docker restart apache-reverse-proxy
+  -subj "/C=ID/ST=Jawa Timur/L=Surabaya/O=Praktikum Jarkomlan/OU=Reverse Proxy Demo/CN=100.81.191.71" \
+  -addext "subjectAltName=IP:100.81.191.71,DNS:localhost"
+sudo docker restart apache-reverse-proxy
 ```
 
 ---
 
-## 3. Verifikasi Lokal (`curl`)
+## 3. Verifikasi Lokal / Tailscale (`curl`)
 
 ### Uji akses HTTP (Port 80 — Plaintext, tanpa redirect)
 ```bash
-curl -i http://localhost/
+curl -i http://100.81.191.71/
 ```
 
 ### Uji akses HTTPS (Port 443 — TLS Terenkripsi)
 Gunakan flag `-k` (`--insecure`) karena sertifikat bersifat *self-signed*:
 ```bash
-curl -k -i https://localhost/
+curl -k -i https://100.81.191.71/
 ```
 
 ### Uji POST Form (simulasi kirim kredensial dummy lewat Reverse Proxy)
 ```bash
-curl -s -X POST -d "username=admin_demo&password=rahasia123" http://localhost/login
-curl -k -s -X POST -d "username=admin_demo&password=rahasia123" https://localhost/login
+curl -s -X POST -d "username=admin_demo&password=rahasia123" http://100.81.191.71/login
+curl -k -s -X POST -d "username=admin_demo&password=rahasia123" https://100.81.191.71/login
 ```
 
 ### Cek header Reverse Proxy dalam format JSON (`/api/info`)
 ```bash
-curl -s http://localhost/api/info
-curl -k -s https://localhost/api/info
+curl -s http://100.81.191.71/api/info
+curl -k -s https://100.81.191.71/api/info
 ```
 
 ---
 
 ## 4. Verifikasi Isolasi Backend via Nmap (IP Tailscale)
 
-Dari perangkat lain di jaringan Tailscale yang sama (cek IP server dengan `tailscale ip -4`), ganti `<IP_TAILSCALE>` dengan IP server (misal `100.x.y.z`):
+Dari perangkat lain di jaringan Tailscale yang sama menuju IP Tailscale PC Lab (`100.81.191.71`):
 
 ```bash
-nmap -sV -p 80,443,5000 <IP_TAILSCALE>
+nmap -sV -p 80,443,5000 100.81.191.71
 ```
 
 **Hasil yang diharapkan:**
-- `80/tcp   open            http      Apache httpd`
-- `443/tcp  open            ssl/http  Apache httpd`
+- `80/tcp   open            http      BaseHTTPServer / Apache httpd`
+- `443/tcp  open            ssl/http  BaseHTTPServer / Apache httpd`
 - `5000/tcp closed/filtered` *(membuktikan backend terisolasi di jaringan internal Docker dan tidak terekspos ke luar)*.
 
 ---
 
 ## 5. Perbandingan Paket HTTP vs HTTPS di Wireshark
 
-1. Buka **Wireshark** di Client, pilih interface jaringan yang sesuai (`Tailscale`, `Ethernet`/`Wi-Fi`, atau `Npcap Loopback Adapter` untuk pengujian lokal).
+1. Buka **Wireshark** di Client, pilih interface **`Tailscale`** (atau `Ethernet`/`Wi-Fi` untuk LAN lab, `Npcap Loopback Adapter` untuk lokal).
 2. Gunakan display filter berikut:
 
 | Tujuan | Display Filter Wireshark |
@@ -153,15 +155,15 @@ nmap -sV -p 80,443,5000 <IP_TAILSCALE>
 | Bandingkan port 80 & 443 sekaligus | `tcp.port == 80 \|\| tcp.port == 443` |
 | Hanya trafik HTTP (plaintext) | `http` |
 | Hanya trafik HTTPS (TLS terenkripsi) | `tls && tcp.port == 443` |
-| Filter spesifik ke IP server Tailscale | `ip.addr == <IP_TAILSCALE> && (http \|\| tls)` |
+| Filter spesifik ke IP server Tailscale | `ip.addr == 100.81.191.71 && (http \|\| tls)` |
 
 ### Skenario Demo di Wireshark:
 - **HTTP (Port 80):**
-  1. Buka `http://<IP_TAILSCALE>/`, isi **Form Uji Kirim Data (POST)** (`username=admin_demo`, `password=rahasia123`), lalu klik **Kirim Data Uji**.
+  1. Buka `http://100.81.191.71/`, isi **Form Uji Kirim Data (POST)** (`username=admin_demo`, `password=rahasia123`), lalu klik **Kirim Data Uji**.
   2. Di Wireshark, cari paket `POST /login HTTP/1.1` -> klik kanan -> **Follow -> HTTP Stream**.
   3. **Bukti:** Header, URL, dan payload `username=admin_demo&password=rahasia123` terbaca jelas dalam bentuk **plaintext**.
 - **HTTPS (Port 443):**
-  1. Klik tombol **Buka via HTTPS (Port 443)** atau buka `https://<IP_TAILSCALE>/` (*Advanced -> Proceed*), lalu kirim form dummy yang sama.
+  1. Klik tombol **Buka via HTTPS (Port 443)** atau buka `https://100.81.191.71/` (*Advanced -> Proceed*), lalu kirim form dummy yang sama.
   2. Di Wireshark, filter `tls && tcp.port == 443`, pilih paket `Application Data` -> klik kanan -> **Follow -> TCP Stream**.
   3. **Bukti:** Terlihat proses **TLS Handshake** (`Client Hello`, `Server Hello`, `Certificate`) dan payload terenkripsi (*ciphertext*) — username dan password tidak dapat dibaca.
 
