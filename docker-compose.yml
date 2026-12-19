@@ -25,7 +25,7 @@ services:
       - "5000"
     environment:
       - PORT=5000
-      - GROUP_NAME=Demo Reverse Proxy & HTTPS - Kelompok X
+      - GROUP_NAME=Demo Reverse Proxy & HTTPS - Kelompok 2
     networks:
       - internal_net
     restart: unless-stopped

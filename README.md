@@ -47,7 +47,7 @@ Proyek Docker Compose ini mendemonstrasikan arsitektur **Reverse Proxy (Apache H
     └── app.py                  # Halaman identitas kelompok, tabel header proxy, & form POST /login
 ```
 
-> **Kustomisasi Identitas Kelompok:** Ubah nilai `GROUP_NAME` di `docker-compose.yml` (default: `Demo Reverse Proxy & HTTPS - Kelompok X`).
+> **Kustomisasi Identitas Kelompok:** Ubah nilai `GROUP_NAME` di `docker-compose.yml` (default: `Demo Reverse Proxy & HTTPS - Kelompok 2`).
 
 ---
 

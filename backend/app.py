@@ -6,7 +6,7 @@ import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "5000"))
-GROUP_NAME = os.environ.get("GROUP_NAME", "Demo Reverse Proxy & HTTPS - Kelompok X")
+GROUP_NAME = os.environ.get("GROUP_NAME", "Demo Reverse Proxy & HTTPS - Kelompok 2")
 HOSTNAME = socket.gethostname()
 MAX_POST_BYTES = 1024
 
