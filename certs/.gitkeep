@@ -1,0 +1,2 @@
+# Direktori ini menyimpan self-signed certificate (server.crt & server.key)
+# yang otomatis di-generate oleh OpenSSL saat container proxy pertama kali dijalankan.

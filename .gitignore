@@ -1,0 +1,6 @@
+# Jangan commit private key dan sertifikat hasil generate
+certs/*.crt
+certs/*.key
+*.pem
+__pycache__/
+*.pyc

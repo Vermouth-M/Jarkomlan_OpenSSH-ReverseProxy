@@ -1,0 +1,35 @@
+services:
+  proxy:
+    build: ./proxy
+    container_name: apache-reverse-proxy
+    ports:
+      - "80:80"    # HTTP Plaintext (tanpa redirect otomatis ke 443)
+      - "443:443"  # HTTPS Terenkripsi (TLS/OpenSSL)
+    volumes:
+      - ./certs:/usr/local/apache2/conf/ssl
+    environment:
+      - SSL_CN=localhost
+      - SSL_DAYS=365
+    depends_on:
+      - backend
+    networks:
+      - internal_net
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: isolated-backend
+    # JANGAN tambahkan "ports:" di sini agar backend tetap terisolasi
+    # di jaringan bridge internal Docker dan tidak terlihat saat scan Nmap dari luar.
+    expose:
+      - "5000"
+    environment:
+      - PORT=5000
+      - GROUP_NAME=Demo Reverse Proxy & HTTPS - Kelompok X
+    networks:
+      - internal_net
+    restart: unless-stopped
+
+networks:
+  internal_net:
+    driver: bridge
